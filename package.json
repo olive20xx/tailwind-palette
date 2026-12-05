@@ -1,7 +1,7 @@
 {
   "name": "tailwind-palette",
   "displayName": "Tailwind Palette",
-  "description": "Pop up the Tailwind CSS color palette, filter by hue family, and insert a color into your editor.",
+  "description": "Pop up the Tailwind CSS color palette, including your project's @theme colors, filter by hue family, and insert a color into your editor.",
   "version": "0.1.0",
   "publisher": "local",
   "license": "MIT",
@@ -67,6 +67,30 @@
           "type": "boolean",
           "default": true,
           "description": "Close the palette after inserting a color."
+        },
+        "tailwindPalette.themeFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Glob patterns for the CSS files whose `@theme` colors are added to the palette, e.g. `[\"src/app.css\"]`. Empty = every `.css` file in the workspace outside `node_modules`."
+        },
+        "tailwindPalette.families": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "default": [],
+          "markdownDescription": "Color families: searching any member of a family shows the whole family. Each entry is a list of color names, e.g. `[[\"brand\", \"blue\", \"sky\"]]`. When set, replaces the built-in families (listed in the README). Empty = built-in families."
+        },
+        "tailwindPalette.autoFamilies": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Add your project's colors to the family of the Tailwind color closest in hue, so `blue` also finds a blue `brand`. Colors you list in `#tailwindPalette.families#` are left where you put them."
         }
       }
     }
@@ -74,7 +98,7 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "node test/search.test.js",
+    "test": "tsc -p ./ && node test/search.test.js && node test/color.test.js && node test/theme.test.js",
     "package": "vsce package"
   },
   "devDependencies": {

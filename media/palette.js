@@ -37,6 +37,7 @@
 
   // Hue families. Searching any member shows every color in every family it belongs to,
   // so "blue" -> teal/cyan/sky/blue/indigo and "cyan" -> the same. Edit freely.
+  // Users can replace these with the tailwindPalette.families setting.
   const FAMILIES = [
     ['slate', 'gray', 'zinc', 'neutral', 'stone', 'taupe', 'mauve', 'mist', 'olive'],
     ['red', 'rose', 'pink', 'orange'],
@@ -49,18 +50,58 @@
 
   const ALIASES = { grey: 'gray' };
 
-  /** Names of colors to show for a query, in palette order. Empty query = everything. */
-  function matchColors(query) {
-    let q = String(query || '').trim().toLowerCase();
-    if (!q) return NAMES.slice();
-    q = ALIASES[q] || q;
+  // Low-chroma colors join the family of this color; others join the families of the Tailwind color nearest in hue.
+  const NEUTRALS = ['slate', 'gray', 'zinc', 'neutral', 'stone', 'taupe', 'mauve', 'mist', 'olive'];
+  const NEUTRAL_REF = 'gray';
+  const NEUTRAL_CHROMA = 0.05;
 
-    const direct = NAMES.filter((n) => n.includes(q));
-    const result = new Set(direct);
-    for (const family of FAMILIES) {
-      if (family.some((n) => direct.includes(n))) family.forEach((n) => result.add(n));
+  const Color = typeof module !== 'undefined' && module.exports ? require('./color.js') : root.TWColor;
+
+  // OKLCH hue of each chromatic Tailwind color at 500, for auto-assigning families.
+  const HUE_REFS = NAMES.filter((n) => !NEUTRALS.includes(n)).map((name) => ({
+    name,
+    h: Color.toOklch('#' + PALETTE[name][SHADES.indexOf(500)]).h,
+  }));
+
+  function hueDistance(a, b) {
+    const d = Math.abs(a - b) % 360;
+    return d > 180 ? 360 - d : d;
+  }
+
+  /** Shade keys of a shades object: 'DEFAULT' first, then numbers ascending. */
+  function sortShades(shades) {
+    return Object.keys(shades)
+      .map((k) => (k === 'DEFAULT' ? k : Number(k)))
+      .sort((a, b) => (a === 'DEFAULT' ? -1 : b === 'DEFAULT' ? 1 : a - b));
+  }
+
+  /** The shade of `shades` to show when `wanted` is on display: itself, else the nearest number, else DEFAULT. */
+  function nearestShade(shades, wanted) {
+    const keys = sortShades(shades);
+    if (keys.includes(wanted)) return wanted;
+    const nums = keys.filter((k) => k !== 'DEFAULT');
+    if (!nums.length) return keys[0];
+    return nums.reduce((best, k) => (Math.abs(k - wanted) < Math.abs(best - wanted) ? k : best));
+  }
+
+  /**
+   * Families with project colors added: each project color not already listed joins every family of the
+   * Tailwind color it is closest to in hue (or `gray`, if it is nearly colorless).
+   */
+  function assignFamilies(colors, families) {
+    const listed = new Set(families.flat());
+    const out = families.map((f) => f.slice());
+    for (const color of colors) {
+      if (color.source !== 'project' || listed.has(color.name)) continue;
+      const lch = Color.toOklch(color.shades[nearestShade(color.shades, 500)]);
+      if (!lch) continue;
+      const ref =
+        lch.c < NEUTRAL_CHROMA
+          ? NEUTRAL_REF
+          : HUE_REFS.reduce((a, b) => (hueDistance(b.h, lch.h) < hueDistance(a.h, lch.h) ? b : a)).name;
+      out.forEach((family) => family.includes(ref) && family.push(color.name));
     }
-    return NAMES.filter((n) => result.has(n));
+    return out;
   }
 
   /** The name in `names` the query most directly refers to: exact, then prefix, then substring. */
@@ -75,12 +116,77 @@
     );
   }
 
-  function hex(name, shade) {
-    const i = SHADES.indexOf(shade);
-    return i < 0 || !PALETTE[name] ? undefined : '#' + PALETTE[name][i];
+  /**
+   * The colors to offer: Tailwind's, adjusted by the project's theme, plus the project's own.
+   * @param opts.theme        { colors: {name: {shade|'DEFAULT': cssValue|null}}, resetAll, resetNames } (see src/themeParser.ts)
+   * @param opts.families     replaces FAMILIES when non-empty
+   * @param opts.autoFamilies add project colors to families by hue (default true)
+   */
+  function createPalette(opts) {
+    const o = opts || {};
+    const theme = o.theme || {};
+    const resetNames = theme.resetNames || [];
+    const colors = new Map();
+
+    for (const name of NAMES) {
+      if (theme.resetAll || resetNames.includes(name)) continue;
+      const shades = {};
+      SHADES.forEach((shade, i) => (shades[shade] = '#' + PALETTE[name][i]));
+      colors.set(name, { name, source: 'tailwind', shades });
+    }
+
+    const project = [];
+    for (const [name, defined] of Object.entries(theme.colors || {})) {
+      const existing = colors.get(name);
+      const color = existing || { name, source: 'project', shades: {} };
+      for (const [shade, value] of Object.entries(defined)) {
+        if (value == null) delete color.shades[shade];
+        else color.shades[shade] = value;
+      }
+      if (!Object.keys(color.shades).length) colors.delete(name);
+      else if (!existing) project.push(color);
+    }
+
+    const list = project.concat([...colors.values()]);
+    const names = list.map((c) => c.name);
+    const byName = new Map(list.map((c) => [c.name, c]));
+
+    const baseFamilies = o.families && o.families.length ? o.families : FAMILIES;
+    const families = o.autoFamilies === false ? baseFamilies : assignFamilies(list, baseFamilies);
+
+    /** Names of colors to show for a query, project colors first. Empty query = everything. */
+    function matchColors(query) {
+      let q = String(query || '').trim().toLowerCase();
+      if (!q) return names.slice();
+      q = ALIASES[q] || q;
+      const direct = names.filter((n) => n.includes(q));
+      const result = new Set(direct);
+      for (const family of families) {
+        if (family.some((n) => direct.includes(n))) family.forEach((n) => result.add(n));
+      }
+      return names.filter((n) => result.has(n));
+    }
+
+    const value = (name, shade) => byName.has(name) ? byName.get(name).shades[shade] : undefined;
+
+    return {
+      names,
+      families,
+      matchColors,
+      source: (name) => byName.get(name) && byName.get(name).source,
+      shadesOf: (name) => (byName.has(name) ? sortShades(byName.get(name).shades) : []),
+      shadeFor: (name, wanted) => (byName.has(name) ? nearestShade(byName.get(name).shades, wanted) : undefined),
+      value,
+      hex: (name, shade) => Color.toHex(value(name, shade)),
+    };
   }
 
-  const api = { SHADES, PALETTE, NAMES, FAMILIES, matchColors, bestMatch, hex };
+  // The plain Tailwind palette, for callers that don't have a project theme.
+  const DEFAULTS = createPalette({ autoFamilies: false });
+  const matchColors = DEFAULTS.matchColors;
+  const hex = DEFAULTS.hex;
+
+  const api = { SHADES, PALETTE, NAMES, FAMILIES, createPalette, assignFamilies, matchColors, bestMatch, hex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TWPalette = api;
 })(typeof window !== 'undefined' ? window : globalThis);
