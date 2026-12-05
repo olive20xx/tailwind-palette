@@ -1,0 +1,86 @@
+{
+  "name": "tailwind-palette",
+  "displayName": "Tailwind Palette",
+  "description": "Pop up the Tailwind CSS color palette, filter by hue family, and insert a color into your editor.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "tailwindPalette.open",
+        "title": "Tailwind Palette: Open"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "tailwindPalette.open",
+        "key": "ctrl+alt+c",
+        "mac": "cmd+alt+c",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Tailwind Palette",
+      "properties": {
+        "tailwindPalette.insertFormat": {
+          "type": "string",
+          "enum": [
+            "name",
+            "hex"
+          ],
+          "default": "name",
+          "enumDescriptions": [
+            "Insert the color name and shade, e.g. blue-500",
+            "Insert the hex value, e.g. #3b82f6"
+          ],
+          "description": "What text is inserted when you pick a color."
+        },
+        "tailwindPalette.defaultShade": {
+          "type": "number",
+          "enum": [
+            50,
+            100,
+            200,
+            300,
+            400,
+            500,
+            600,
+            700,
+            800,
+            900,
+            950
+          ],
+          "default": 500,
+          "description": "The shade shown for every color in the palette grid, and the shade preselected in the shade picker. Press 1-9 in the palette to switch (1 = 100 … 9 = 900,  tilde = 50, 0 = 950)."
+        },
+        "tailwindPalette.closeOnInsert": {
+          "type": "boolean",
+          "default": true,
+          "description": "Close the palette after inserting a color."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "node test/search.test.js",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.4.0"
+  }
+}

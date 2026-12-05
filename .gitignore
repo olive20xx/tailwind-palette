@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Build output
+out/
+*.vsix
+
+# VS Code extension test runs
+.vscode-test/
+
+# OS / editor junk
+.DS_Store
+*.log
