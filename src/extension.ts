@@ -51,6 +51,11 @@ async function openPalette(context: vscode.ExtensionContext) {
 
   panel.webview.onDidReceiveMessage(
     async (msg: { type: string; text?: string }) => {
+      if (msg.type === 'close') {
+        panel?.dispose();
+        await returnToEditor();
+        return;
+      }
       if (typeof msg.text !== 'string') return;
       if (msg.type === 'insert') await insertText(msg.text);
       else if (msg.type === 'copy') await copyText(msg.text);
@@ -96,6 +101,11 @@ async function copyText(text: string) {
   await vscode.env.clipboard.writeText(text);
   vscode.window.setStatusBarMessage(`Copied "${text}"`, 3000);
   panel?.dispose();
+  await returnToEditor();
+}
+
+/** Focus the editor the palette was opened from, with its cursor where it was. */
+async function returnToEditor() {
   if (target && !target.document.isClosed) {
     await vscode.window.showTextDocument(target.document, {
       viewColumn: target.viewColumn,
@@ -206,7 +216,7 @@ function renderHtml(
 <body>
   <header>
     <input id="search" type="text" placeholder="Type a color: blue, cyan, gray…" autocomplete="off" spellcheck="false" autofocus>
-    <div id="hint"><span id="shade-label"></span> · 1–9 / 0 switch shade · ↑↓←→ move · Enter insert · Shift+Enter copy · Tab shades · Esc clear</div>
+    <div id="hint"><span id="shade-label"></span> · 1–9 / 0 switch shade · ↑↓←→ move · Enter insert · Shift+Enter copy · Tab shades · Esc close</div>
   </header>
   <main id="grid" role="listbox" aria-label="Colors"></main>
   <section id="shades" hidden></section>

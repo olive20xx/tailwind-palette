@@ -101,13 +101,48 @@ const resolved = (css) => resolveTheme(parseCss(css));
   // Turned off: project colors only match by name.
   assert.deepStrictEqual(createPalette({ theme, autoFamilies: false }).matchColors('brand'), ['brand']);
 
-  // Manual families replace the built-in ones, and listed colors are not auto-assigned.
-  const manual = createPalette({ theme, families: [['brand', 'red', 'orange']] });
-  assert.deepStrictEqual(manual.matchColors('orange'), ['brand', 'orange']); // red was removed by the theme
-  assert.ok(!manual.matchColors('cyan').includes('brand'));
-  assert.deepStrictEqual(manual.matchColors('mint'), ['mint']); // no family has teal in it, so mint joins none
-  const extended = createPalette({ theme, families: [['teal', 'cyan']] });
-  assert.ok(extended.matchColors('cyan').includes('mint')); // not listed, so still auto-assigned (next to teal)
+  // Hidden colors still find their family: red is hidden, but `red` shows rose, orange and the rest.
+  const reds = pal.matchColors('red');
+  assert.ok(!reds.includes('red') && reds.includes('rose') && reds.includes('orange'), reds.join());
+
+  // Extra families are added to the built-in ones, and listed colors are not auto-assigned.
+  const extra = createPalette({ theme, families: [['green', 'brand']] });
+  assert.ok(extra.matchColors('green').includes('brand'));
+  assert.ok(extra.matchColors('green').includes('lime')); // built-in family still there
+  assert.ok(!extra.matchColors('cyan').includes('brand')); // brand is listed, so not auto-assigned to blue
+  assert.deepStrictEqual(extra.matchColors('brand'), ['brand', 'green']);
+  assert.ok(extra.matchColors('cyan').includes('mint')); // mint isn't listed: still auto-assigned
+  // Words in a family that aren't colors work as search terms.
+  assert.deepStrictEqual(createPalette({ families: [['forest', 'green']] }).matchColors('forest'), ['green']);
+}
+
+// Near-gray colors: a tinted one joins the families of the nearest tinted neutral, a true gray only the neutrals.
+{
+  const { theme } = resolved('@theme { --color-lcd-dark: #1f2a10; --color-lead: #777777; }');
+  const pal = createPalette({ theme });
+  assert.ok(pal.matchColors('green').includes('lcd-dark'));
+  assert.ok(pal.matchColors('gray').includes('lcd-dark'));
+  assert.ok(pal.matchColors('gray').includes('lead'));
+  for (const q of ['green', 'blue', 'red', 'violet']) assert.ok(!pal.matchColors(q).includes('lead'), q);
+}
+
+// Numbers in names: a shade only when it's a Tailwind shade or the name has several numbered variables.
+{
+  const { theme } = resolved(`@theme {
+    --color-team-2: #f00;
+    --color-step-1: #111; --color-step-2: #222; --color-step-12: #ccc;
+    --color-solo-500: #333;
+    --color-h1: #444;
+  }`);
+  assert.deepStrictEqual(theme.colors, {
+    'team-2': { DEFAULT: '#f00' },
+    step: { 1: '#111', 2: '#222', 12: '#ccc' },
+    solo: { 500: '#333' },
+    h1: { DEFAULT: '#444' },
+  });
+  // A reset clears every variable under that name, including ones like `brand-dark`.
+  const reset = resolved('@theme { --color-brand-500: #111; --color-brand-dark: #222; --color-brand-*: initial; }');
+  assert.deepStrictEqual(reset.theme.colors, {});
 }
 
 // No theme: identical to the plain palette.

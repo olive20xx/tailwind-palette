@@ -101,7 +101,7 @@
     shadesEl.hidden = false;
 
     const title = el('h2', '', name);
-    title.append(el('span', '', '←/→ move · Enter insert · Shift+Enter copy · Tab/Esc back'));
+    title.append(el('span', '', '←/→ move · Enter insert · Shift+Enter copy · Tab back · Esc close'));
     const row = el('div', 'shade-row');
     row.style.gridTemplateColumns = 'repeat(' + Math.max(shades.length, 6) + ', minmax(0, 1fr))';
     shades.forEach((shade, i) => {
@@ -192,8 +192,10 @@
           pick(visible[sel], pal.shadesOf(visible[sel])[shadeIdx], e.shiftKey);
           break;
         case 'Tab':
-        case 'Escape':
           closeShades();
+          break;
+        case 'Escape':
+          vscode.postMessage({ type: 'close' });
           break;
         default:
           return; // typing falls through to the search box, whose input handler resets to grid mode
@@ -210,11 +212,7 @@
       case 'ArrowUp': moveRow(-1); break;
       case 'Enter': pick(visible[sel], pal.shadeFor(visible[sel], displayShade), e.shiftKey); break;
       case 'Tab': openShades(); break;
-      case 'Escape':
-        if (!search.value) return;
-        search.value = '';
-        applyFilter();
-        break;
+      case 'Escape': vscode.postMessage({ type: 'close' }); break;
       default:
         search.focus();
         return;

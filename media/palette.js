@@ -37,7 +37,7 @@
 
   // Hue families. Searching any member shows every color in every family it belongs to,
   // so "blue" -> teal/cyan/sky/blue/indigo and "cyan" -> the same. Edit freely.
-  // Users can replace these with the tailwindPalette.families setting.
+  // Users can add their own with the tailwindPalette.families setting.
   const FAMILIES = [
     ['slate', 'gray', 'zinc', 'neutral', 'stone', 'taupe', 'mauve', 'mist', 'olive'],
     ['red', 'rose', 'pink', 'orange'],
@@ -50,18 +50,23 @@
 
   const ALIASES = { grey: 'gray' };
 
-  // Low-chroma colors join the family of this color; others join the families of the Tailwind color nearest in hue.
+  // Auto-assigning families: a project color joins the families of a Tailwind color, picked by OKLCH chroma:
+  // below GRAY_CHROMA -> gray; below NEUTRAL_CHROMA -> the tinted neutral nearest in hue (a dark olive-green
+  // -> olive, which is in both the neutral and green families); otherwise the colorful one nearest in hue.
   const NEUTRALS = ['slate', 'gray', 'zinc', 'neutral', 'stone', 'taupe', 'mauve', 'mist', 'olive'];
-  const NEUTRAL_REF = 'gray';
+  const GRAY_CHROMA = 0.01;
   const NEUTRAL_CHROMA = 0.05;
 
   const Color = typeof module !== 'undefined' && module.exports ? require('./color.js') : root.TWColor;
 
-  // OKLCH hue of each chromatic Tailwind color at 500, for auto-assigning families.
-  const HUE_REFS = NAMES.filter((n) => !NEUTRALS.includes(n)).map((name) => ({
-    name,
-    h: Color.toOklch('#' + PALETTE[name][SHADES.indexOf(500)]).h,
-  }));
+  // OKLCH hue of each Tailwind color at 500, for auto-assigning families.
+  const hueRef = (name) => ({ name, h: Color.toOklch('#' + PALETTE[name][SHADES.indexOf(500)]).h });
+  const HUE_REFS = NAMES.filter((n) => !NEUTRALS.includes(n)).map(hueRef);
+  const NEUTRAL_REFS = NEUTRALS.filter((n) => n !== 'neutral').map(hueRef); // `neutral` has no hue
+
+  function nearestHue(refs, h) {
+    return refs.reduce((a, b) => (hueDistance(b.h, h) < hueDistance(a.h, h) ? b : a)).name;
+  }
 
   function hueDistance(a, b) {
     const d = Math.abs(a - b) % 360;
@@ -85,8 +90,8 @@
   }
 
   /**
-   * Families with project colors added: each project color not already listed joins every family of the
-   * Tailwind color it is closest to in hue (or `gray`, if it is nearly colorless).
+   * Families with project colors added: each project color not already listed in one joins every family of
+   * the Tailwind color it is closest to (see NEUTRALS above).
    */
   function assignFamilies(colors, families) {
     const listed = new Set(families.flat());
@@ -96,9 +101,7 @@
       const lch = Color.toOklch(color.shades[nearestShade(color.shades, 500)]);
       if (!lch) continue;
       const ref =
-        lch.c < NEUTRAL_CHROMA
-          ? NEUTRAL_REF
-          : HUE_REFS.reduce((a, b) => (hueDistance(b.h, lch.h) < hueDistance(a.h, lch.h) ? b : a)).name;
+        lch.c < GRAY_CHROMA ? 'gray' : nearestHue(lch.c < NEUTRAL_CHROMA ? NEUTRAL_REFS : HUE_REFS, lch.h);
       out.forEach((family) => family.includes(ref) && family.push(color.name));
     }
     return out;
@@ -119,7 +122,7 @@
   /**
    * The colors to offer: Tailwind's, adjusted by the project's theme, plus the project's own.
    * @param opts.theme        { colors: {name: {shade|'DEFAULT': cssValue|null}}, resetAll, resetNames } (see src/themeParser.ts)
-   * @param opts.families     replaces FAMILIES when non-empty
+   * @param opts.families     extra families, added to FAMILIES
    * @param opts.autoFamilies add project colors to families by hue (default true)
    */
   function createPalette(opts) {
@@ -151,15 +154,18 @@
     const names = list.map((c) => c.name);
     const byName = new Map(list.map((c) => [c.name, c]));
 
-    const baseFamilies = o.families && o.families.length ? o.families : FAMILIES;
+    const baseFamilies = FAMILIES.concat(Array.isArray(o.families) ? o.families : []);
     const families = o.autoFamilies === false ? baseFamilies : assignFamilies(list, baseFamilies);
+    // Search also matches names that aren't shown (Tailwind colors the theme hid, words in families),
+    // so `red` still finds red's family when red itself is hidden.
+    const searchable = [...new Set(names.concat(NAMES, families.flat()))];
 
     /** Names of colors to show for a query, project colors first. Empty query = everything. */
     function matchColors(query) {
       let q = String(query || '').trim().toLowerCase();
       if (!q) return names.slice();
       q = ALIASES[q] || q;
-      const direct = names.filter((n) => n.includes(q));
+      const direct = searchable.filter((n) => n.includes(q));
       const result = new Set(direct);
       for (const family of families) {
         if (family.some((n) => direct.includes(n))) family.forEach((n) => result.add(n));

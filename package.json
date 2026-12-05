@@ -2,9 +2,13 @@
   "name": "tailwind-palette",
   "displayName": "Tailwind Palette",
   "description": "Pop up the Tailwind CSS color palette, including your project's @theme colors, filter by hue family, and insert a color into your editor.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "local",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/olive20xx/tailwind-palette.git"
+  },
   "icon": "images/icon.png",
   "engines": {
     "vscode": "^1.85.0"
@@ -85,7 +89,7 @@
             }
           },
           "default": [],
-          "markdownDescription": "Color families: searching any member of a family shows the whole family. Each entry is a list of color names, e.g. `[[\"brand\", \"blue\", \"sky\"]]`. When set, replaces the built-in families (listed in the README). Empty = built-in families."
+          "markdownDescription": "Extra color families, added to the built-in ones: searching any name in a list shows the whole list. E.g. `[[\"green\", \"lcd-dark\"]]` shows `lcd-dark` when you type `green`. Project colors you list here aren't auto-assigned to other families."
         },
         "tailwindPalette.autoFamilies": {
           "type": "boolean",

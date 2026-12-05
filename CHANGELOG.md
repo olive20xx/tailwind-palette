@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Your project's Tailwind v4 `@theme` colors appear in a **Project** section above Tailwind's, and update when you save the CSS. Overrides and `initial` resets apply to Tailwind's colors too.
 - Project colors join the family of the Tailwind color nearest in hue, so searching `blue` finds a blue `brand`.
-- New settings: `themeFiles` (which CSS to read), `autoFamilies` and `families` (edit the families yourself).
+- New settings: `themeFiles` (which CSS to read), `autoFamilies` and `families` (add your own families).
+- Grayish project colors also join the family of the nearest tinted neutral, so a dark olive-green shows up under `green`.
+- Typing a color the theme hides still shows its family.
+- `Esc` closes the palette instead of clearing the search.
 
 ## 0.1.0
 
