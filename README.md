@@ -1,3 +1,14 @@
+# Download and Install
+
+1. Download the compiled VSIX file [here](https://github.com/craig20XX/tailwind-palette/releases/download/beta/tailwind-palette-0.2.0.vsix).
+
+2. Open VS Code.
+3. Navigate to the Extensions tab.
+4. Click the `...` in the top-right of the sidebar.
+5. Go to `Install from VSIX...` and select the file you downloaded.
+
+((The rest of the README is AI-generated and needs a re-write))
+
 # Tailwind Palette
 
 Opens the Tailwind CSS (v4.2+, 26 colors) color palette beside your editor.
